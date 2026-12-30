@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+
+# Demo storage (contains user emails)
+backend/data.json
+backend/*.sqlite
+backend/*.sqlite-wal
+backend/*.sqlite-shm
+backend/pitill-payments.json
+
+# Local developer configuration
+.pi-onboard.json
+.cursor/mcp.json
