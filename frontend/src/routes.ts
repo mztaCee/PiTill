@@ -1,44 +1,59 @@
-import { BASE } from './api'
-import type { Screen } from './types'
-
-/** Screens with their own URL: <base><screen>, e.g. /Zitere/vaults. The wallet is the base path itself. */
-const ROUTES = [
-  'wallet',
+/** Screens that appear in the Tillora product shell URLs. */
+export const TILLORA_ROUTES = [
+  'dashboard',
   'transactions',
+  'till',
+  'loyalty',
+  'vaults',
+  'escrow',
+  'batch-pay',
+  'settings',
+  'privacy',
+] as const
+
+/** Legacy Zitere dashboard routes still referenced by unused layout screens. */
+export const LEGACY_ROUTES = [
+  'wallet',
   'add-money',
   'cash-out',
   'receive',
   'send',
-  'till',
-  'vaults',
-  'escrow',
-  'batch-pay',
   'invite',
-  'settings',
-] as const satisfies readonly Screen[]
+] as const
+
+const ROUTES = [...TILLORA_ROUTES, ...LEGACY_ROUTES] as const
 
 export type Route = (typeof ROUTES)[number]
+export type TilloraRoute = (typeof TILLORA_ROUTES)[number]
 
-export const isRoute = (screen: Screen): screen is Route => (ROUTES as readonly Screen[]).includes(screen)
+export const isRoute = (value: string): value is Route =>
+  (ROUTES as readonly string[]).includes(value)
 
-/** The current path without the base and any trailing slash. */
-export function currentPath(): string {
+export const isTilloraRoute = (value: string): value is TilloraRoute =>
+  (TILLORA_ROUTES as readonly string[]).includes(value)
+
+export function currentPath(base = import.meta.env.BASE_URL || '/'): string {
   const { pathname } = window.location
-  return pathname.startsWith(BASE) ? pathname.slice(BASE.length).replace(/\/+$/, '') : ''
+  const normalized = base.endsWith('/') ? base.slice(0, -1) : base
+  const path = pathname.startsWith(normalized) ? pathname.slice(normalized.length) : pathname
+  return path.replace(/^\/+|\/+$/g, '')
 }
 
-export const hrefOf = (route: Route) => (route === 'wallet' ? BASE : BASE + route)
+export function hrefOf(route: Route, base = import.meta.env.BASE_URL || '/'): string {
+  const root = base.endsWith('/') ? base : `${base}/`
+  if (route === 'dashboard' || route === 'wallet') return root
+  return `${root}${route}`
+}
 
-/** The screen the URL asks for; unknown paths open the wallet. */
-export function routeFromUrl(): Route {
+export function routeFromUrl(): TilloraRoute {
   const path = currentPath().toLowerCase()
-  return ROUTES.find((r) => r === path) ?? 'wallet'
+  if (path.startsWith('pay/')) return 'till'
+  return isTilloraRoute(path) ? path : 'dashboard'
 }
 
-/** Points the URL at a screen. `replace` keeps the current history entry instead of adding one. */
-export function setUrl(route: Route, { replace = false } = {}) {
+export function setUrl(route: TilloraRoute, { replace = false } = {}) {
   const href = hrefOf(route)
-  if (window.location.pathname === href) return
+  if (window.location.pathname.replace(/\/+$/, '') === href.replace(/\/+$/, '')) return
   if (replace) window.history.replaceState(null, '', href)
   else window.history.pushState(null, '', href)
 }
