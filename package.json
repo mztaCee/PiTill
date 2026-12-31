@@ -1,7 +1,7 @@
 {
-  "name": "pitill",
+  "name": "tillora",
   "version": "1.0.0",
-  "description": "Merchant till with simple loyalty and light escrow for the Pi Next hackathon",
+  "description": "Tillora — merchant till with simple loyalty and light escrow for the Pi Next hackathon",
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w frontend && npm run build -w backend",
