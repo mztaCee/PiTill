@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getLoyalty, type LoyaltyProgress } from '../pi-api'
 import { Button, Card, Screen, ScreenTitle } from './ui'
-import { Link } from 'react-router-dom';
 
 export default function HomeScreen({
   username,
@@ -10,6 +9,7 @@ export default function HomeScreen({
   onEscrow,
   onLoyalty,
   onProfile,
+  onPrivacy,
   onSignOut,
 }: {
   username: string
@@ -18,6 +18,7 @@ export default function HomeScreen({
   onEscrow: () => void
   onLoyalty: () => void
   onProfile: () => void
+  onPrivacy: () => void
   onSignOut: () => void
 }) {
   const [progress, setProgress] = useState<LoyaltyProgress | null>(null)
@@ -47,7 +48,7 @@ export default function HomeScreen({
             </p>
           </div>
         )}
-        <div className="mt-3">
+        <div className="mt-3 space-y-2">
           <Button type="button" onClick={onTill}>
             Till
           </Button>
@@ -61,13 +62,17 @@ export default function HomeScreen({
             Profile / History
           </Button>
         </div>
-        <Link to="/privacy" className="text-xs text-gray-400 underline block mt-4">
-  Privacy Policy
-</Link>
+        <button
+          type="button"
+          onClick={onPrivacy}
+          className="mt-4 block text-xs text-slate-400 underline hover:text-slate-600 dark:hover:text-slate-300"
+        >
+          Privacy Policy
+        </button>
         <button
           type="button"
           onClick={onSignOut}
-          className="mt-6 min-h-11 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          className="mt-4 min-h-11 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
         >
           Sign out
         </button>
