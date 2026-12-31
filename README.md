@@ -10,7 +10,7 @@ Pay local shops with Pi, earn simple rewards, and use escrow when you need trust
 
 - **Frontend:** https://tillora-mztacee.vercel.app
 - **Hosting:** Vercel
-- **Source code:** https://github.com/mztaCee/PiTill
+- **Source code:** https://github.com/mztaCee/Tillora
 
 The frontend is deployed. Backend hosting and Pi Mainnet integration are still being configured. Live Pi payments are not yet confirmed.
 
