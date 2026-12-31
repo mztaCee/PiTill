@@ -74,6 +74,35 @@ async function api<T>(path: string, token: string, init: RequestInit = {}): Prom
   return data
 }
 
+
+export function recoverIncompletePayment(paymentId: string, txid?: string) {
+  return fetch('/api/payments/incomplete', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ paymentId, txid }),
+  }).then(async (res) => {
+    const data = (await res.json()) as {
+      success?: boolean
+      pending?: boolean
+      recovered?: boolean
+      message?: string
+    }
+
+    if (!res.ok || data.success === false || data.pending) {
+      throw new Error(data.message || 'Could not recover incomplete payment')
+    }
+
+    if (!data.recovered) {
+      throw new Error('PiTill could not confirm payment recovery')
+    }
+
+    return data
+  })
+}
+
+
 export function verifyPiSession(accessToken: string) {
   return fetch('/api/pi/session', {
     method: 'POST',
@@ -101,6 +130,31 @@ export function createTillSale(token: string, amount: number) {
 
 export function listTillSales(token: string) {
   return api<{ sales: TillSale[] }>('/api/till/sales', token)
+}
+
+export type TillPaymentRequest = {
+  id: string
+  amount: number
+  status: 'pending' | 'paid' | 'cancelled'
+  createdAt: string
+  merchantUsername: string
+}
+
+export function getTillSale(token: string, saleId: string) {
+  return api<{ sale: TillPaymentRequest }>(
+    `/api/till/sales/${encodeURIComponent(saleId)}`,
+    token,
+  )
+}
+
+export function claimTillSale(token: string, saleId: string) {
+  return api<{ sale: TillPaymentRequest }>(
+    `/api/till/sales/${encodeURIComponent(saleId)}/claim`,
+    token,
+    {
+      method: 'POST',
+    },
+  )
 }
 
 export function startEscrowPayment(token: string, amount: number, sellerUsername: string) {
@@ -144,13 +198,6 @@ export function saveLoyaltyProgram(token: string, stampsRequired: number, reward
   return api<LoyaltyState>('/api/loyalty/program', token, {
     method: 'POST',
     body: JSON.stringify({ stampsRequired, rewardText }),
-  })
-}
-
-export function resolveIncompletePayment(token: string, paymentId: string) {
-  return api('/api/payments/incomplete', token, {
-    method: 'POST',
-    body: JSON.stringify({ paymentId }),
   })
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import HomeScreen from './components/HomeScreen'
 import PiEscrowScreen from './components/PiEscrowScreen'
 import PiLoginScreen from './components/PiLoginScreen'
@@ -9,18 +10,25 @@ import PrivacyScreen from './components/PrivacyScreen'
 import {
   approvePayment,
   completePayment,
-  resolveIncompletePayment,
+  recoverIncompletePayment,
   startEscrowPayment,
-  startTillPayment,
+  createTillSale,
   verifyPiSession,
   type LoyaltyProgress,
   type PiUser,
 } from './pi-api'
 import { authenticateWithPi, createPiPayment, initPi, setIncompletePaymentHandler } from './pi'
+import PiCustomerPaymentScreen from './components/PiCustomerPaymentScreen'
 
 type Screen = 'home' | 'till' | 'escrow' | 'loyalty' | 'profile' | 'privacy'
 
 export default function App() {
+ const { saleId: routeSaleId } = useParams<{ saleId: string }>()
+const querySaleId = new URLSearchParams(window.location.search).get('sale')
+
+const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null)
+
+const saleId = routeSaleId || querySaleId || selectedSaleId || undefined
   const [user, setUser] = useState<PiUser | null>(null)
   const [token, setToken] = useState('')
   const [screen, setScreen] = useState<Screen>('home')
@@ -38,17 +46,17 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!token) {
-      setIncompletePaymentHandler(null)
-      return
-    }
-    setIncompletePaymentHandler((payment) => {
-      void resolveIncompletePayment(token, payment.identifier).catch((err: unknown) => {
-        console.warn('Could not resolve incomplete Pi payment', err)
-      })
+  setIncompletePaymentHandler((payment) => {
+    void recoverIncompletePayment(
+      payment.identifier,
+      payment.transaction?.txid,
+    ).catch((err: unknown) => {
+      console.warn('Could not recover incomplete Pi payment', err)
     })
-    return () => setIncompletePaymentHandler(null)
-  }, [token])
+  })
+
+  return () => setIncompletePaymentHandler(null)
+}, [])
 
   async function signIn() {
     setBusy(true)
@@ -83,25 +91,65 @@ export default function App() {
     })
   }
 
-  async function payTill(amount: number) {
-    setBusy(true)
-    setStatus('')
-    try {
-      const created = await startTillPayment(token, amount)
-      const completed = await payWithPi(created.payment)
-      const loyalty = completed.loyalty
-      const stampNote = loyalty
-        ? loyalty.rewardAvailable
-          ? ` Stamp ${loyalty.stamps} of ${loyalty.stampsRequired}. Reward available: ${loyalty.rewardText}.`
-          : ` Stamp ${loyalty.stamps} of ${loyalty.stampsRequired}.`
-        : ''
-      setStatus(`Sale paid: ${created.sale.amount} Test Pi.${stampNote}`)
-    } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Till payment failed')
-    } finally {
-      setBusy(false)
-    }
+ async function createTillRequest(amount: number): Promise<string | null> {
+  setBusy(true)
+  setStatus('')
+
+  try {
+    const created = await createTillSale(token, amount)
+
+    setStatus(
+      `Payment request created! Amount: ${created.sale.amount} Test Pi.`,
+    )
+
+    return created.sale.id
+  } catch (err) {
+    setStatus(
+      err instanceof Error
+        ? err.message
+        : 'Could not create payment request',
+    )
+
+    return null
+  } finally {
+    setBusy(false)
   }
+}
+
+  async function payCustomerTill(sale: {
+  id: string
+  amount: number
+  status: 'pending' | 'paid' | 'cancelled'
+  createdAt: string
+  merchantUsername: string
+}) {
+  setBusy(true)
+  setStatus('')
+
+  try {
+    const completed = await payWithPi({
+      amount: sale.amount,
+      memo: `PiTill payment to @${sale.merchantUsername}`,
+      metadata: {
+        kind: 'till',
+        saleId: sale.id,
+      },
+    })
+
+    const loyalty = completed.loyalty
+    const stampNote = loyalty
+      ? loyalty.rewardAvailable
+        ? ` Stamp ${loyalty.stamps} of ${loyalty.stampsRequired}. Reward available: ${loyalty.rewardText}.`
+        : ` Stamp ${loyalty.stamps} of ${loyalty.stampsRequired}.`
+      : ''
+
+    setStatus(`Payment completed: ${sale.amount} Test Pi.${stampNote}`)
+  } catch (err) {
+    setStatus(err instanceof Error ? err.message : 'Customer payment failed')
+  } finally {
+    setBusy(false)
+  }
+}
 
   async function payEscrow(amount: number, sellerUsername: string) {
     setBusy(true)
@@ -129,13 +177,34 @@ export default function App() {
     return <PiLoginScreen busy={busy} error={error} onSignIn={() => void signIn()} />
   }
 
+if (saleId) {
+  return (
+    <PiCustomerPaymentScreen
+      token={token}
+      saleId={saleId}
+      busy={busy}
+      status={status}
+      onPay={payCustomerTill}
+      onBack={() => {
+  setStatus('')
+  setSelectedSaleId(null)
+  setScreen('till')
+}}
+    />
+  )
+}
+
   if (screen === 'till') {
     return (
       <TilloraTillScreen
         token={token}
         busy={busy}
         status={status}
-        onPay={payTill}
+       onCreateSale={createTillRequest}
+       onOpenSale={(id) => {
+  setSelectedSaleId(id)
+  setStatus('')
+}}
         onBack={() => {
           setStatus('')
           setScreen('home')

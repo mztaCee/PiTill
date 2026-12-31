@@ -11,6 +11,8 @@ export type TillSale = {
   id: string;
   cashierUid: string;
   customerUid?: string | null;
+  claimedByUid?: string | null;
+  claimExpiresAt?: string | null;
   amount: number;
   status: 'pending' | 'paid' | 'cancelled';
   paymentId: string | null;

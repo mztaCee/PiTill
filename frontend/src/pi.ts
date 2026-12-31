@@ -34,7 +34,9 @@ export function initPi(): Promise<PiSdk> {
   return initPromise
 }
 
-export function setIncompletePaymentHandler(handler: ((payment: PiPaymentDTO) => void) | null) {
+export function setIncompletePaymentHandler(
+  handler: ((payment: PiPaymentDTO) => void) | null,
+) {
   incompleteHandler = handler
 }
 

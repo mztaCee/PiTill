@@ -6,14 +6,16 @@ export default function TilloraTillScreen({
   token,
   busy,
   status,
-  onPay,
+  onCreateSale,
+  onOpenSale,
   onBack,
 }: {
   token: string
   busy: boolean
   status: string
-  onPay: (amount: number) => Promise<void>
-  onBack: () => void
+ onCreateSale: (amount: number) => Promise<string | null>
+onOpenSale: (saleId: string) => void
+onBack: () => void
 }) {
   const [amount, setAmount] = useState('1')
   const [sales, setSales] = useState<TillSale[]>([])
@@ -28,11 +30,17 @@ export default function TilloraTillScreen({
   }, [token, refresh])
 
   async function submit(e: FormEvent) {
-    e.preventDefault()
-    const value = Math.round(Number(amount) * 100) / 100
-    await onPay(value)
-    await refresh().catch(() => undefined)
+  e.preventDefault()
+
+  const value = Math.round(Number(amount) * 100) / 100
+
+  if (!Number.isFinite(value) || value < 0.01 || value > 100) {
+    return
   }
+
+  await onCreateSale(value)
+  await refresh().catch(() => undefined)
+}
 
   return (
     <Screen>
@@ -49,7 +57,7 @@ export default function TilloraTillScreen({
             placeholder="Amount"
           />
           <Button type="submit" disabled={busy}>
-            {busy ? 'Waiting for Pi…' : 'Charge customer'}
+            {busy ? 'Creating request…' : 'Create payment request'}
           </Button>
         </form>
         {status && <p className="mt-4 text-sm leading-6 text-slate-700 dark:text-slate-200">{status}</p>}
@@ -59,8 +67,23 @@ export default function TilloraTillScreen({
               key={sale.id}
               className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"
             >
-              <span className="font-medium text-slate-900 dark:text-slate-50">{sale.amount} Test Pi</span>
-              <span className="capitalize text-slate-500 dark:text-slate-400">{sale.status}</span>
+             <div className="flex flex-col">
+  <span className="font-medium text-slate-900 dark:text-slate-50">
+    {sale.amount} Test Pi
+  </span>
+  <span className="capitalize text-slate-500 dark:text-slate-400">
+    {sale.status}
+  </span>
+</div>
+
+{sale.status === 'pending' && (
+  <Button
+    type="button"
+    onClick={() => onOpenSale(sale.id)}
+  >
+    Open request
+  </Button>
+)}
             </li>
           ))}
         </ul>

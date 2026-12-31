@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import {
   approvePiPayment,
-  cancelPiPayment,
   completePiPayment,
   credentialsReady,
   fetchPiMe,
@@ -23,6 +22,7 @@ import {
   saveLoyaltyProgram,
   writeStore,
   type EscrowDeal,
+  type PiTillUser,
   type TillSale,
 } from './pitill-store.js';
 
@@ -64,10 +64,180 @@ function escrowForPayment(payment: PiPaymentDTO): EscrowDeal | undefined {
   return escrowId ? readStore().escrows[escrowId] : undefined;
 }
 
+
+async function reconcileU2APayment(
+  payment: PiPaymentDTO,
+  user: PiTillUser,
+  expectedTxid?: string,
+) {
+  const paymentId = payment.identifier;
+  const txid = payment.transaction?.txid;
+
+  if (
+    payment.direction !== 'user_to_app' ||
+    payment.user_uid !== user.uid
+  ) {
+    throw new Error('Payment does not belong to this user');
+  }
+
+  if (payment.status.cancelled || payment.status.user_cancelled) {
+    throw new Error('This payment was cancelled');
+  }
+
+  if (!txid || (expectedTxid && expectedTxid !== txid)) {
+    throw new Error('Payment transaction ID is missing or does not match');
+  }
+
+  if (
+    !payment.status.transaction_verified ||
+    !payment.transaction?.verified
+  ) {
+    throw new Error('Pi has not verified this transaction yet');
+  }
+
+  const store = readStore();
+  const kind = metadataOf(payment).kind;
+
+  if (kind === 'till') {
+    const saleId = metadataOf(payment).saleId;
+    const sale =
+      typeof saleId === 'string' ? store.sales[saleId] : undefined;
+
+    if (
+      !sale ||
+      !samePiAmount(sale.amount, payment.amount) ||
+      sale.paymentId !== paymentId ||
+      sale.claimedByUid !== user.uid
+    ) {
+      throw new Error('Sale does not match this customer or payment');
+    }
+
+    if (sale.status === 'paid') {
+      if (
+        sale.customerUid !== user.uid ||
+        sale.txid !== txid
+      ) {
+        throw new Error('Paid sale does not match this payment');
+      }
+
+      return {
+        kind: 'till' as const,
+        sale,
+        loyalty: progressFor(store, sale.cashierUid, user.uid),
+        payment,
+      };
+    }
+
+    if (sale.status !== 'pending') {
+      throw new Error('Sale is not available for payment');
+    }
+
+    let completedPayment = payment;
+
+    if (!payment.status.developer_completed) {
+      completedPayment = await completePiPayment(paymentId, txid);
+    }
+
+    if (
+      !completedPayment.status.developer_completed ||
+      !completedPayment.status.transaction_verified ||
+      completedPayment.transaction?.txid !== txid ||
+      !completedPayment.transaction.verified
+    ) {
+      throw new Error('Pi has not confirmed payment completion');
+    }
+
+    store.sales[sale.id] = {
+      ...sale,
+      status: 'paid',
+      paymentId,
+      txid,
+      customerUid: user.uid,
+      stamped: true,
+    };
+
+    const loyalty =
+      awardTillStamp(store, sale.cashierUid, user) ??
+      progressFor(store, sale.cashierUid, user.uid);
+
+    writeStore(store);
+
+    return {
+      kind: 'till' as const,
+      sale: store.sales[sale.id],
+      loyalty,
+      payment: completedPayment,
+    };
+  }
+
+  if (kind === 'escrow') {
+    const escrowId = metadataOf(payment).escrowId;
+    const escrow =
+      typeof escrowId === 'string' ? store.escrows[escrowId] : undefined;
+
+    if (
+      !escrow ||
+      escrow.buyerUid !== user.uid ||
+      !samePiAmount(escrow.amount, payment.amount) ||
+      escrow.paymentId !== paymentId
+    ) {
+      throw new Error('Escrow does not match this payment');
+    }
+
+    if (escrow.status === 'held') {
+      if (escrow.txid !== txid) {
+        throw new Error('Held escrow does not match this transaction');
+      }
+
+      return {
+        kind: 'escrow' as const,
+        escrow,
+        payment,
+      };
+    }
+
+    if (escrow.status !== 'pending_payment') {
+      throw new Error('Escrow is not awaiting payment');
+    }
+
+    let completedPayment = payment;
+
+    if (!payment.status.developer_completed) {
+      completedPayment = await completePiPayment(paymentId, txid);
+    }
+
+    if (
+      !completedPayment.status.developer_completed ||
+      !completedPayment.status.transaction_verified ||
+      completedPayment.transaction?.txid !== txid ||
+      !completedPayment.transaction.verified
+    ) {
+      throw new Error('Pi has not confirmed payment completion');
+    }
+
+    store.escrows[escrow.id] = {
+      ...escrow,
+      status: 'held',
+      paymentId,
+      txid,
+    };
+
+    writeStore(store);
+
+    return {
+      kind: 'escrow' as const,
+      escrow: store.escrows[escrow.id],
+      payment: completedPayment,
+    };
+  }
+
+  throw new Error('Unknown payment type');
+}
+
+
 piApi.get('/pi/ready', (_req, res) => {
   res.json({ success: true, credentials: credentialsReady() });
 });
-
 piApi.post('/till/sales', async (req, res) => {
   const user = await requirePiUser(req, res);
   if (!user) return;
@@ -108,6 +278,111 @@ piApi.get('/till/sales', async (req, res) => {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json({ success: true, sales });
 });
+
+piApi.get('/till/sales/:saleId', async (req, res) => {
+  const user = await requirePiUser(req, res);
+  if (!user) return;
+
+  const saleId = req.params.saleId;
+  const store = readStore();
+  const sale = store.sales[saleId];
+
+  if (!sale) {
+    res.status(404).json({
+      success: false,
+      message: 'Till request not found',
+    });
+    return;
+  }
+
+  res.json({
+    success: true,
+    sale: {
+      id: sale.id,
+      amount: sale.amount,
+      status: sale.status,
+      createdAt: sale.createdAt,
+      merchantUsername: store.users[sale.cashierUid]?.username ?? 'Merchant',
+    },
+  });
+});
+
+  piApi.post('/till/sales/:saleId/claim', async (req, res) => {
+    const user = await requirePiUser(req, res);
+    if (!user) return;
+
+    const saleId = req.params.saleId;
+    const store = readStore();
+    const sale = store.sales[saleId];
+
+    if (!sale) {
+      res.status(404).json({
+        success: false,
+        message: 'Till request not found',
+      });
+      return;
+    }
+
+    if (sale.cashierUid === user.uid) {
+      res.status(403).json({
+        success: false,
+        message: 'You cannot pay your own Till request',
+      });
+      return;
+    }
+
+    if (sale.status !== 'pending') {
+      res.status(409).json({
+        success: false,
+        message: 'This payment request is no longer available',
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const claimExpiry = sale.claimExpiresAt
+      ? new Date(sale.claimExpiresAt).getTime()
+      : 0;
+
+    const claimIsActive =
+      Boolean(sale.claimedByUid) && claimExpiry > now;
+
+    if (
+      claimIsActive &&
+      sale.claimedByUid !== user.uid
+    ) {
+      res.status(409).json({
+        success: false,
+        message: 'Another customer has claimed this payment request',
+      });
+      return;
+    }
+
+    if (sale.paymentId && sale.claimedByUid !== user.uid) {
+      res.status(409).json({
+        success: false,
+        message: 'A payment is already being processed for this request',
+      });
+      return;
+    }
+
+    sale.claimedByUid = user.uid;
+    sale.claimExpiresAt = new Date(now + 10 * 60 * 1000).toISOString();
+
+    writeStore(store);
+
+    res.json({
+      success: true,
+      sale: {
+        id: sale.id,
+        amount: sale.amount,
+        status: sale.status,
+        createdAt: sale.createdAt,
+        merchantUsername:
+          store.users[sale.cashierUid]?.username ?? 'Merchant',
+      },
+    });
+  });
 
 piApi.get('/history', async (req, res) => {
   const user = await requirePiUser(req, res);
@@ -240,14 +515,30 @@ async function approveU2A(req: Request, res: Response) {
 
     const kind = metadataOf(payment).kind;
     if (kind === 'till') {
-      const sale = saleForPayment(payment);
-      if (!sale || sale.cashierUid !== user.uid || !samePiAmount(sale.amount, payment.amount) || sale.status !== 'pending') {
-        res.status(400).json({ success: false, message: 'Sale does not match this payment' });
-        return;
-      }
-      const store = readStore();
-      store.sales[sale.id] = { ...sale, paymentId };
-      writeStore(store);
+  const sale = saleForPayment(payment);
+
+  const claimIsActive =
+    sale?.claimExpiresAt &&
+    new Date(sale.claimExpiresAt).getTime() > Date.now();
+
+  if (
+    !sale ||
+    !samePiAmount(sale.amount, payment.amount) ||
+    sale.status !== 'pending' ||
+    sale.claimedByUid !== user.uid ||
+    (!claimIsActive && sale.paymentId !== paymentId) ||
+    (sale.paymentId && sale.paymentId !== paymentId)
+  ) {
+    res.status(400).json({
+      success: false,
+      message: 'Sale does not match this customer or payment',
+    });
+    return;
+  }
+
+  const store = readStore();
+  store.sales[sale.id] = { ...sale, paymentId };
+  writeStore(store);
     } else if (kind === 'escrow') {
       const escrow = escrowForPayment(payment);
       if (
@@ -275,74 +566,47 @@ async function approveU2A(req: Request, res: Response) {
   }
 }
 
+
 async function completeU2A(req: Request, res: Response) {
   const user = await requirePiUser(req, res);
   if (!user) return;
-  const paymentId = typeof req.body?.paymentId === 'string' ? req.body.paymentId.trim() : '';
-  const txid = typeof req.body?.txid === 'string' ? req.body.txid.trim() : '';
+
+  const paymentId =
+    typeof req.body?.paymentId === 'string'
+      ? req.body.paymentId.trim()
+      : '';
+
+  const txid =
+    typeof req.body?.txid === 'string'
+      ? req.body.txid.trim()
+      : '';
+
   if (!paymentId || !txid) {
-    res.status(400).json({ success: false, message: 'Missing paymentId or txid' });
+    res.status(400).json({
+      success: false,
+      message: 'Missing paymentId or txid',
+    });
     return;
   }
 
   try {
-    let payment = await getPiPayment(paymentId);
-    if (payment.direction !== 'user_to_app' || payment.user_uid !== user.uid) {
-      res.status(403).json({ success: false, message: 'Payment does not belong to this user' });
-      return;
-    }
-    if (payment.transaction?.txid && payment.transaction.txid !== txid) {
-      res.status(400).json({ success: false, message: 'Transaction id does not match this payment' });
-      return;
-    }
+    const payment = await getPiPayment(paymentId);
+    const result = await reconcileU2APayment(payment, user, txid);
 
-    if (!payment.status.developer_completed) {
-      payment = await completePiPayment(paymentId, txid);
-    }
-
-    const store = readStore();
-    const kind = metadataOf(payment).kind;
-    if (kind === 'till') {
-      const sale = saleForPayment(payment);
-      if (!sale || sale.cashierUid !== user.uid || !samePiAmount(sale.amount, payment.amount)) {
-        res.status(400).json({ success: false, message: 'Sale does not match this payment' });
-        return;
-      }
-      let loyalty = progressFor(store, sale.cashierUid, user.uid);
-      if (sale.status !== 'paid') {
-        store.sales[sale.id] = {
-          ...sale,
-          status: 'paid',
-          paymentId,
-          txid,
-          customerUid: user.uid,
-          stamped: true,
-        };
-        loyalty = awardTillStamp(store, sale.cashierUid, user) ?? loyalty;
-        writeStore(store);
-      }
-      res.json({ success: true, sale: readStore().sales[sale.id], payment, loyalty });
-      return;
-    }
-
-    if (kind === 'escrow') {
-      const escrow = escrowForPayment(payment);
-      if (!escrow || escrow.buyerUid !== user.uid || !samePiAmount(escrow.amount, payment.amount)) {
-        res.status(400).json({ success: false, message: 'Escrow does not match this payment' });
-        return;
-      }
-      if (escrow.status === 'pending_payment') {
-        store.escrows[escrow.id] = { ...escrow, status: 'held', paymentId, txid };
-        writeStore(store);
-      }
-      res.json({ success: true, escrow: readStore().escrows[escrow.id], payment });
-      return;
-    }
-
-    res.status(400).json({ success: false, message: 'Unknown payment type' });
+    res.json({
+      success: true,
+      ...result,
+    });
   } catch (err) {
     console.error('[Pi] complete failed', err);
-    res.status(502).json({ success: false, message: err instanceof Error ? err.message : 'Could not complete payment' });
+
+    res.status(400).json({
+      success: false,
+      message:
+        err instanceof Error
+          ? err.message
+          : 'Could not complete payment',
+    });
   }
 }
 
@@ -354,46 +618,83 @@ piApi.post('/payments/complete', (req, res) => {
   void completeU2A(req, res);
 });
 
+
 piApi.post('/payments/incomplete', async (req, res) => {
-  const user = await requirePiUser(req, res);
-  if (!user) return;
   const paymentId =
     typeof req.body?.paymentId === 'string'
       ? req.body.paymentId.trim()
       : typeof req.body?.identifier === 'string'
         ? req.body.identifier.trim()
         : '';
+
+  const suppliedTxid =
+    typeof req.body?.txid === 'string'
+      ? req.body.txid.trim()
+      : '';
+
   if (!paymentId) {
-    res.status(400).json({ success: false, message: 'Missing incomplete payment id' });
+    res.status(400).json({
+      success: false,
+      message: 'Missing incomplete payment id',
+    });
     return;
   }
 
   try {
     const payment = await getPiPayment(paymentId);
-    if (payment.user_uid !== user.uid) {
-      res.status(403).json({ success: false, message: 'Payment does not belong to this user' });
+
+    if (
+      payment.direction !== 'user_to_app' ||
+      payment.status.cancelled ||
+      payment.status.user_cancelled
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'Payment is not eligible for recovery',
+      });
       return;
     }
-    if (payment.status.developer_completed) {
-      res.json({ success: true, payment });
+
+    const store = readStore();
+    const user = store.users[payment.user_uid];
+
+    if (!user) {
+      res.status(403).json({
+        success: false,
+        message: 'Payment customer is not registered in PiTill',
+      });
       return;
     }
-    if (payment.transaction?.txid) {
-      req.body = { paymentId, txid: payment.transaction.txid };
-      await completeU2A(req, res);
+
+    if (!payment.transaction?.txid) {
+      res.status(202).json({
+        success: false,
+        pending: true,
+        message: 'Pi has not supplied a transaction ID yet. Please retry later.',
+      });
       return;
     }
-    if (!payment.status.developer_approved) {
-      await approveU2A(req, res);
-      return;
-    }
-    const cancelled = await cancelPiPayment(paymentId);
-    res.json({ success: true, payment: cancelled });
+
+    const result = await reconcileU2APayment(
+      payment,
+      user,
+      suppliedTxid || payment.transaction.txid,
+    );
+
+    res.json({
+      success: true,
+      recovered: true,
+      ...result,
+    });
   } catch (err) {
-    console.error('[Pi] incomplete payment handling failed', err);
-    res.status(502).json({
+    console.error('[Pi] incomplete payment recovery failed', err);
+
+    res.status(400).json({
       success: false,
-      message: err instanceof Error ? err.message : 'Could not resolve incomplete payment',
+      message:
+        err instanceof Error
+          ? err.message
+          : 'Could not recover incomplete payment',
     });
   }
 });
