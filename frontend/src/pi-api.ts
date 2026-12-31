@@ -62,11 +62,13 @@ export type HistoryState = {
   loyalty: LoyaltyProgress | null
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+
 async function api<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Authorization', `Bearer ${token}`)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const res = await fetch(path, { ...init, headers })
+  const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
   const data = (await res.json()) as T & { success?: boolean; message?: string }
   if (!res.ok || data.success === false) {
     throw new Error(data.message || 'Request failed')
@@ -76,7 +78,7 @@ async function api<T>(path: string, token: string, init: RequestInit = {}): Prom
 
 
 export function recoverIncompletePayment(paymentId: string, txid?: string) {
-  return fetch('/api/payments/incomplete', {
+  return fetch(`${API_BASE_URL}/api/payments/incomplete`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -104,7 +106,7 @@ export function recoverIncompletePayment(paymentId: string, txid?: string) {
 
 
 export function verifyPiSession(accessToken: string) {
-  return fetch('/api/pi/session', {
+  return fetch(`${API_BASE_URL}/api/pi/session`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ accessToken }),
