@@ -53,7 +53,7 @@ export default function PiEscrowScreen({
   async function flagDispute(id: string) {
     setLocalStatus('')
     try {
-      await disputeEscrow(token, id, 'Flagged from PiTill demo')
+      await disputeEscrow(token, id, 'Flagged from Tillora demo')
       await refresh()
       onChanged()
       setLocalStatus('Dispute flagged. Release or refund still available.')
