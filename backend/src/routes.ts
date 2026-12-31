@@ -24,7 +24,7 @@ import { otpProvider, normaliseEmail } from './otp/index.js';
 import { addTx, findByFiberId, findByReferralCode, findByUsername, findTx, readData, writeData, vaultsFor } from './store.js';
 import { cleanName, cleanUsername, nameError, usernameError } from './profile.js';
 import type { ApiRequest, ApiResponse, AuthedResponse, Data, StoredEscrow } from './types/index.js';
-import { rememberUser } from './pitill-store.js';
+import { rememberUser } from './tillora-store.js';
 
 /** Largest single amount in this demo, in dollars. */
 const MAX_USD = 1000;

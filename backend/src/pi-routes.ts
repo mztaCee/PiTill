@@ -22,9 +22,9 @@ import {
   saveLoyaltyProgram,
   writeStore,
   type EscrowDeal,
-  type PiTillUser,
+  type TilloraUser,
   type TillSale,
-} from './pitill-store.js';
+} from './tillora-store.js';
 
 export const piApi = Router();
 
@@ -67,7 +67,7 @@ function escrowForPayment(payment: PiPaymentDTO): EscrowDeal | undefined {
 
 async function reconcileU2APayment(
   payment: PiPaymentDTO,
-  user: PiTillUser,
+  user: TilloraUser,
   expectedTxid?: string,
 ) {
   const paymentId = payment.identifier;
@@ -472,6 +472,10 @@ piApi.post('/escrows', async (req, res) => {
     payoutPaymentId: null,
     payoutTxid: null,
     payoutKind: null,
+    disputed: false,
+    disputeNote: null,
+    disputedByUid: null,
+    disputedAt: null,
     createdAt: new Date().toISOString(),
   };
   const store = readStore();
