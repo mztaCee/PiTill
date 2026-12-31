@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const STORE_FILE = path.resolve(import.meta.dirname, '../tillora-payments.json');
+const STORE_FILE = process.env.DATA_FILE || path.resolve(import.meta.dirname, '../tillora-payments.json');
 
 export const MIN_STAMPS_REQUIRED = 1;
 export const MAX_STAMPS_REQUIRED = 20;

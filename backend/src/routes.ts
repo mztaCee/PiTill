@@ -93,7 +93,7 @@ const noSuchUser = (key: string) => `No Zitere user found for ${key}. Check the 
 export const api = Router();
 
 api.get('/health', (_req, res: Response<HealthResponse>) => {
-  res.json({ status: 'ok', message: 'Zitere is alive' });
+  res.json({ status: 'ok', message: 'Tillora API is running' });
 });
 
 /** Verify a Pi access token with the Platform API and return the signed-in user. */
