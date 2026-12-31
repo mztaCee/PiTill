@@ -13,7 +13,7 @@
     <script>
       (function () {
         try {
-          var m = localStorage.getItem('zitere.theme') || 'system';
+          var m = localStorage.getItem('tillora.theme') || 'system';
           var dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           if (dark) document.documentElement.classList.add('dark');
           document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
