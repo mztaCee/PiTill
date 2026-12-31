@@ -39,10 +39,7 @@ const TITLES: Record<TilloraRoute, { title: string; subtitle: string }> = {
   privacy: { title: 'Privacy', subtitle: 'How Tillora uses Pi data' },
 }
 
-export type TilloraSession = {
-  uid: string
-  username: string
-} | null
+export type TilloraSession = { uid: string; username: string } | null
 
 interface TilloraLayoutProps {
   screen: TilloraRoute
@@ -54,24 +51,14 @@ interface TilloraLayoutProps {
   children: ReactNode
 }
 
-function NavButton({
-  item,
-  active,
-  onClick,
-}: {
-  item: NavItem
-  active: boolean
-  onClick: () => void
-}) {
+function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; onClick: () => void }) {
   const Icon = item.icon
   return (
     <button
       type="button"
       onClick={onClick}
       className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-        active
-          ? 'bg-slate-900 text-white dark:bg-teal-600'
-          : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+        active ? 'bg-[#b8ff1a] text-[#0a0e0a]' : 'text-[#8a9a80] hover:bg-[#161e16] hover:text-[#f4f7f0]'
       }`}
     >
       <Icon width={18} height={18} />
@@ -96,34 +83,27 @@ export default function TilloraLayout({
   }, [page])
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-50">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
+    <div className="min-h-screen bg-[#0a0e0a] font-sans text-[#f4f7f0] antialiased">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-[#243024] bg-[#111811] lg:flex">
         <div className="flex items-center gap-2.5 px-7 pb-7 pt-7">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-9 w-9 drop-shadow-md" />
           <span className="text-2xl font-extrabold tracking-tight">Tillora</span>
         </div>
 
-        <p className="px-8 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Menu</p>
+        <p className="px-8 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#6b7a60]">Menu</p>
         <nav className="flex-1 space-y-1 overflow-y-auto px-4">
           {NAV.map((item) => (
-            <NavButton
-              key={item.screen}
-              item={item}
-              active={screen === item.screen}
-              onClick={() => onNavigate(item.screen)}
-            />
+            <NavButton key={item.screen} item={item} active={screen === item.screen} onClick={() => onNavigate(item.screen)} />
           ))}
         </nav>
 
-        <div className="border-t border-slate-200 p-4 dark:border-slate-800">
-          <div className="rounded-2xl bg-gradient-to-br from-teal-700 to-indigo-800 p-4 text-white">
+        <div className="border-t border-[#243024] p-4">
+          <div className="rounded-2xl border border-[#243024] bg-[#161e16] p-4 text-[#f4f7f0]">
             <div className="flex items-start gap-2">
-              <ShieldIcon width={18} height={18} className="mt-0.5 shrink-0 opacity-90" />
+              <ShieldIcon width={18} height={18} className="mt-0.5 shrink-0 text-[#b8ff1a]" />
               <div>
                 <p className="text-sm font-semibold leading-snug">Pi payments inside the app</p>
-                <p className="mt-1 text-xs leading-5 text-teal-100">
-                  Browse freely. Sign in with Pi when you charge, pay, or open escrow.
-                </p>
+                <p className="mt-1 text-xs leading-5 text-[#8a9a80]">Browse freely. Sign in with Pi when you charge, pay, or open escrow.</p>
               </div>
             </div>
             {!session ? (
@@ -131,25 +111,25 @@ export default function TilloraLayout({
                 type="button"
                 disabled={signInBusy}
                 onClick={onSignIn}
-                className="mt-3 w-full rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold backdrop-blur hover:bg-white/25 disabled:opacity-60"
+                className="mt-3 w-full rounded-xl bg-[#b8ff1a] px-3 py-2 text-sm font-semibold text-[#0a0e0a] hover:bg-[#c8ff4a] disabled:opacity-60"
               >
                 {signInBusy ? 'Signing in…' : 'Sign in with Pi'}
               </button>
             ) : (
-              <p className="mt-3 truncate text-xs text-teal-100">@{session.username}</p>
+              <p className="mt-3 truncate text-xs text-[#8a9a80]">@{session.username}</p>
             )}
           </div>
         </div>
       </aside>
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-slate-50/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+        <header className="sticky top-0 z-20 border-b border-[#243024] bg-[#0a0e0a]/90 backdrop-blur">
           <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold tracking-tight sm:text-xl">
                 {session ? `Hi, @${session.username}` : 'Welcome to Tillora'}
               </p>
-              <p className="truncate text-sm text-slate-500 dark:text-slate-400">{page?.subtitle}</p>
+              <p className="truncate text-sm text-[#8a9a80]">{page?.subtitle}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <ThemeToggle />
@@ -157,7 +137,7 @@ export default function TilloraLayout({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="hidden rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  className="hidden rounded-full border border-[#243024] bg-[#111811] px-3 py-1.5 text-xs font-semibold text-[#f4f7f0] sm:inline-flex"
                 >
                   Sign out
                 </button>
@@ -166,7 +146,7 @@ export default function TilloraLayout({
                   type="button"
                   disabled={signInBusy}
                   onClick={onSignIn}
-                  className="rounded-full bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-60"
+                  className="rounded-full bg-[#b8ff1a] px-3 py-1.5 text-xs font-semibold text-[#0a0e0a] hover:bg-[#c8ff4a] disabled:opacity-60"
                 >
                   {signInBusy ? '…' : 'Sign in with Pi'}
                 </button>
@@ -178,7 +158,7 @@ export default function TilloraLayout({
         <main className="px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[#243024] bg-[#111811]/95 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-lg items-stretch justify-between px-2 pb-[env(safe-area-inset-bottom)]">
           {NAV.filter((n) => MOBILE_NAV.includes(n.screen)).map((item) => {
             const Icon = item.icon
@@ -189,7 +169,7 @@ export default function TilloraLayout({
                 type="button"
                 onClick={() => onNavigate(item.screen)}
                 className={`flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-medium ${
-                  active ? 'text-teal-600 dark:text-teal-400' : 'text-slate-500'
+                  active ? 'text-[#b8ff1a]' : 'text-[#6b7a60]'
                 }`}
               >
                 <Icon width={20} height={20} />

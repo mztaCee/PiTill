@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import TilloraLayout from './components/TilloraLayout'
+import LandingPage from './components/LandingPage'
 import DashboardHome from './components/DashboardHome'
 import MerchantTillPage from './components/MerchantTillPage'
 import BatchPayPage from './components/BatchPayPage'
@@ -38,6 +39,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [ready, setReady] = useState(false)
+  const [enteredApp, setEnteredApp] = useState(() => sessionStorage.getItem('tillora.entered') === '1')
 
   useEffect(() => {
     void initPi()
@@ -68,6 +70,12 @@ export default function App() {
     setScreen(route)
     setUrl(route)
   }, [])
+
+  function enterApp() {
+    sessionStorage.setItem('tillora.entered', '1')
+    setEnteredApp(true)
+    navigate('dashboard')
+  }
 
   async function signIn() {
     setSignInBusy(true)
@@ -174,9 +182,19 @@ export default function App() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-slate-50 text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-        Loading Tillora…
-      </div>
+      <div className="flex min-h-dvh items-center justify-center bg-[#0a0e0a] text-[#8a9a80]">Loading Tillora…</div>
+    )
+  }
+
+  if (!enteredApp) {
+    return (
+      <LandingPage
+        onEnter={enterApp}
+        onSignIn={() => {
+          enterApp()
+          void signIn()
+        }}
+      />
     )
   }
 
@@ -207,7 +225,7 @@ export default function App() {
           <PiEscrowScreen token={token} busy={busy} status={status} onPay={payEscrow} onChanged={() => undefined} onBack={() => navigate('dashboard')} />
         </div>
       ) : (
-        <PlaceholderPage title="Escrow" body="Sign in with Pi to lock, release, or refund. Full Zitere-style escrow page is next." needsPi signedIn={false} onSignIn={() => void signIn()} />
+        <PlaceholderPage title="Escrow" body="Sign in with Pi to lock, release, or refund." needsPi signedIn={false} onSignIn={() => void signIn()} />
       )
       break
     case 'loyalty':
@@ -220,11 +238,11 @@ export default function App() {
       )
       break
     case 'vaults':
-      body = <PlaceholderPage title="Vaults" body="Vault create / lock / withdraw UI is prepared in artifacts. Sign in when you save Pi." needsPi signedIn={signedIn} onSignIn={() => void signIn()} />
+      body = <PlaceholderPage title="Vaults" body="Vault UI lands next." needsPi signedIn={signedIn} onSignIn={() => void signIn()} />
       break
     case 'batch-pay':
       body = (
-        <BatchPayPage signedIn={signedIn} busy={busy} onSignIn={() => void signIn()} onSubmit={async () => setStatus('Batch A2U payouts ship next — roster UI is live.')} />
+        <BatchPayPage signedIn={signedIn} busy={busy} onSignIn={() => void signIn()} onSubmit={async () => setStatus('Batch A2U next')} />
       )
       break
     case 'transactions':
@@ -232,7 +250,14 @@ export default function App() {
       break
     case 'settings':
       body = (
-        <SettingsPage signedIn={signedIn} username={user?.username} onSignIn={() => void signIn()} onSignOut={signOut} onPrivacy={() => navigate('privacy')} signInBusy={signInBusy} />
+        <SettingsPage
+          signedIn={signedIn}
+          username={user?.username}
+          onSignIn={() => void signIn()}
+          onSignOut={signOut}
+          onPrivacy={() => navigate('privacy')}
+          signInBusy={signInBusy}
+        />
       )
       break
     case 'privacy':
@@ -243,9 +268,16 @@ export default function App() {
   }
 
   return (
-    <TilloraLayout screen={screen === 'privacy' ? 'settings' : screen} session={session} onNavigate={navigate} onSignIn={() => void signIn()} onSignOut={signOut} signInBusy={signInBusy}>
+    <TilloraLayout
+      screen={screen === 'privacy' ? 'settings' : screen}
+      session={session}
+      onNavigate={navigate}
+      onSignIn={() => void signIn()}
+      onSignOut={signOut}
+      signInBusy={signInBusy}
+    >
       {error && (
-        <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{error}</p>
+        <p className="mb-4 rounded-xl border border-red-900/50 bg-red-950/40 px-4 py-2 text-sm text-red-300">{error}</p>
       )}
       {body}
     </TilloraLayout>
