@@ -7,7 +7,7 @@ primary_region = "lhr"
   dockerfile = "Dockerfile"
 
 [env]
-  CORS_ORIGINS = "https://tillora-mztacee.vercel.app"
+  CORS_ORIGINS = "https://tillora-taupe.vercel.app"
 
 # Persistent JSON payment store.
 [mounts]

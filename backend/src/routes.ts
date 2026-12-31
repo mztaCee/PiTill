@@ -161,7 +161,7 @@ function rateFields(rate: NgnRate = currentRate()) {
 }
 
 const rateLabel = (rate: NgnRate) => (rate.live ? `${rate.source} rate` : 'fallback rate');
-
+if (process.env.NODE_ENV !== 'production') {
 api.post('/send-otp', async (req: ApiRequest<'/api/send-otp'>, res: ApiResponse<'/api/send-otp'>) => {
   const email = typeof req.body.email === 'string' ? normaliseEmail(req.body.email) : null;
   if (!email) {
@@ -256,7 +256,7 @@ api.post('/verify-otp', async (req: ApiRequest<'/api/verify-otp'>, res: ApiRespo
   const token = createSession(email);
   res.json({ success: true, message: 'Verified', user, token });
 });
-
+}
 /* ---------- signed-in endpoints: the user comes from the session, never the body ---------- */
 
 api.get('/me', requireAuth, (_req, res: Response<MeResponse, { email: string }>) => {
