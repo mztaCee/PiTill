@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { listTillSales, type TillSale } from '../pi-api'
 import { BackButton, Button, Card, Input, Screen, ScreenTitle } from './ui'
 
-export default function PiTillScreen({
+export default function TilloraTillScreen({
   token,
   busy,
   status,

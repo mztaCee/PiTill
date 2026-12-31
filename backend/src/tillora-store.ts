@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const STORE_FILE = path.resolve(import.meta.dirname, '../pitill-payments.json');
+const STORE_FILE = path.resolve(import.meta.dirname, '../tillora-payments.json');
 
 export const MIN_STAMPS_REQUIRED = 1;
 export const MAX_STAMPS_REQUIRED = 20;
@@ -39,7 +39,7 @@ export type EscrowDeal = {
   createdAt: string;
 };
 
-export type PiTillUser = {
+export type TilloraUser = {
   uid: string;
   username: string;
 };
@@ -72,7 +72,7 @@ export type LoyaltyProgress = {
 };
 
 type Store = {
-  users: Record<string, PiTillUser>;
+  users: Record<string, TilloraUser>;
   sales: Record<string, TillSale>;
   escrows: Record<string, EscrowDeal>;
   loyaltyPrograms: Record<string, LoyaltyProgram>;
@@ -106,13 +106,13 @@ export function writeStore(store: Store) {
   fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2));
 }
 
-export function rememberUser(user: PiTillUser) {
+export function rememberUser(user: TilloraUser) {
   const store = readStore();
   store.users[user.uid] = user;
   writeStore(store);
 }
 
-export function findUserByUsername(username: string): PiTillUser | undefined {
+export function findUserByUsername(username: string): TilloraUser | undefined {
   const needle = username.trim().replace(/^@/, '').toLowerCase();
   return Object.values(readStore().users).find((user) => user.username.toLowerCase() === needle);
 }
@@ -127,7 +127,7 @@ export function parseLoyaltyProgram(stampsRequired: unknown, rewardText: unknown
   return { stampsRequired: stamps, rewardText: reward };
 }
 
-export function saveLoyaltyProgram(merchant: PiTillUser, stampsRequired: number, rewardText: string) {
+export function saveLoyaltyProgram(merchant: TilloraUser, stampsRequired: number, rewardText: string) {
   const store = readStore();
   const program: LoyaltyProgram = {
     merchantUid: merchant.uid,
@@ -172,7 +172,7 @@ export function listCustomerProgress(customerUid: string): LoyaltyProgress[] {
 }
 
 /** One successful till payment adds one stamp. Call only when the sale is first marked paid. */
-export function awardTillStamp(store: Store, merchantUid: string, customer: PiTillUser): LoyaltyProgress | null {
+export function awardTillStamp(store: Store, merchantUid: string, customer: TilloraUser): LoyaltyProgress | null {
   const program = store.loyaltyPrograms[merchantUid];
   if (!program) return null;
   const key = cardKey(merchantUid, customer.uid);
