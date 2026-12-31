@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { listEscrows, refundEscrow, releaseEscrow, type EscrowDeal } from '../pi-api'
+import { disputeEscrow, listEscrows, refundEscrow, releaseEscrow, type EscrowDeal } from '../pi-api'
 import { BackButton, Button, Card, Input, Screen, ScreenTitle } from './ui'
 
 export default function PiEscrowScreen({
@@ -50,12 +50,25 @@ export default function PiEscrowScreen({
     }
   }
 
+  async function flagDispute(id: string) {
+    setLocalStatus('')
+    try {
+      await disputeEscrow(token, id, 'Flagged from PiTill demo')
+      await refresh()
+      onChanged()
+      setLocalStatus('Dispute flagged. Release or refund still available.')
+    } catch (err) {
+      setLocalStatus(err instanceof Error ? err.message : 'Could not flag dispute')
+    }
+  }
+
   return (
     <Screen>
       <Card>
         <ScreenTitle>Escrow</ScreenTitle>
         <p className="mt-2 text-base leading-6 text-slate-500 dark:text-slate-400">
-          Buyer pays Test Pi to the app. Release pays the seller. Refund returns the buyer.
+          Buyer pays Test Pi to the app. Release pays the seller. Refund returns the buyer. Either party can flag a
+          dispute while funds are held.
         </p>
         <form onSubmit={(e) => void submit(e)}>
           <Input
@@ -80,25 +93,34 @@ export default function PiEscrowScreen({
           {escrows.map((escrow) => (
             <li
               key={escrow.id}
-              className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"
             >
-              <p className="font-medium text-slate-900 dark:text-slate-50">
-                {escrow.amount} Test Pi · @{escrow.buyerUsername} → @{escrow.sellerUsername}
+              <div className="flex items-start justify-between gap-3">
+                <span className="font-medium text-slate-900 dark:text-slate-50">{escrow.amount} Test Pi</span>
+                <span className="capitalize text-slate-500 dark:text-slate-400">
+                  {escrow.status}
+                  {escrow.disputed ? ' · disputed' : ''}
+                </span>
+              </div>
+              <p className="mt-1 text-slate-500 dark:text-slate-400">
+                @{escrow.buyerUsername} → @{escrow.sellerUsername}
               </p>
-              <p className="mt-1 capitalize text-slate-500 dark:text-slate-400">{escrow.status}</p>
+              {escrow.disputeNote && (
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Note: {escrow.disputeNote}</p>
+              )}
               {escrow.status === 'held' && (
-                <div className="mt-2 flex gap-2">
-                  <Button type="button" className="mt-2" onClick={() => void payout(escrow.id, 'release')}>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" variant="secondary" onClick={() => void payout(escrow.id, 'release')}>
                     Release
                   </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="mt-2"
-                    onClick={() => void payout(escrow.id, 'refund')}
-                  >
+                  <Button type="button" variant="secondary" onClick={() => void payout(escrow.id, 'refund')}>
                     Refund
                   </Button>
+                  {!escrow.disputed && (
+                    <Button type="button" variant="secondary" onClick={() => void flagDispute(escrow.id)}>
+                      Flag dispute
+                    </Button>
+                  )}
                 </div>
               )}
             </li>
