@@ -32,6 +32,10 @@ export type EscrowDeal = {
   payoutPaymentId: string | null;
   payoutTxid: string | null;
   payoutKind: 'release' | 'refund' | null;
+  disputed: boolean;
+  disputeNote: string | null;
+  disputedByUid: string | null;
+  disputedAt: string | null;
   createdAt: string;
 };
 
