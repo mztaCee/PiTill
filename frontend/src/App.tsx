@@ -186,7 +186,14 @@ export default function App() {
   }
 
   if (screen === 'privacy') {
-    return <PrivacyScreen />
+    return (
+      <PrivacyScreen
+        onBack={() => {
+          setStatus('')
+          setScreen('home')
+        }}
+      />
+    )
   }
 
   return (
@@ -197,6 +204,7 @@ export default function App() {
       onLoyalty={() => setScreen('loyalty')}
       onEscrow={() => setScreen('escrow')}
       onProfile={() => setScreen('profile')}
+      onPrivacy={() => setScreen('privacy')}
       onSignOut={() => {
         setUser(null)
         setToken('')
