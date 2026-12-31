@@ -14,7 +14,7 @@ export default function PiLoginScreen({
       <Card>
         <div className="mb-3 flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="h-9 w-9" />
-          <ScreenTitle>PiTill</ScreenTitle>
+          <ScreenTitle>Tillora</ScreenTitle>
         </div>
         <p className="text-base text-slate-600 dark:text-slate-300">Sign in with Pi to open the till.</p>
         <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">

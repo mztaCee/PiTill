@@ -9,7 +9,7 @@ export default function PrivacyScreen({ onBack }: { onBack: () => void }) {
 
         <div className="mt-5 space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-200">
           <p>
-            PiTill is a demo app for the Pi Next Hackathon. It uses Test Pi on Staging and is built for local
+            Tillora is a demo app for the Pi Next Hackathon. It uses Test Pi on Staging and is built for local
             merchant payments, simple loyalty stamps, and light escrow.
           </p>
 
@@ -37,7 +37,7 @@ export default function PrivacyScreen({ onBack }: { onBack: () => void }) {
 
           <p>
             <strong className="text-slate-900 dark:text-slate-50">Contact:</strong> For questions about this demo,
-            open an issue on the PiTill GitHub repository.
+            open an issue on the Tillora GitHub repository.
           </p>
 
           <p className="text-slate-500 dark:text-slate-400">

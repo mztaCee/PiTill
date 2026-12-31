@@ -1,4 +1,4 @@
-/** Minimal Pi SDK types used by PiTill. Full reference: Pi Client SDK docs. */
+/** Minimal Pi SDK types used by Tillora. Full reference: Pi Client SDK docs. */
 interface PiAuthUser {
   uid: string
   username?: string
