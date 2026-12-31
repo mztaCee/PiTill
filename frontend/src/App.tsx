@@ -4,7 +4,7 @@ import PiEscrowScreen from './components/PiEscrowScreen'
 import PiLoginScreen from './components/PiLoginScreen'
 import PiLoyaltyScreen from './components/PiLoyaltyScreen'
 import PiProfileScreen from './components/PiProfileScreen'
-import PiTillScreen from './components/PiTillScreen'
+import TilloraTillScreen from './components/TilloraTillScreen'
 import PrivacyScreen from './components/PrivacyScreen'
 import {
   approvePayment,
@@ -131,7 +131,7 @@ export default function App() {
 
   if (screen === 'till') {
     return (
-      <PiTillScreen
+      <TilloraTillScreen
         token={token}
         busy={busy}
         status={status}
