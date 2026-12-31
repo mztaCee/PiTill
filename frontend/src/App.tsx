@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import TilloraLayout from './components/TilloraLayout'
 import DashboardHome from './components/DashboardHome'
+import MerchantTillPage from './components/MerchantTillPage'
+import BatchPayPage from './components/BatchPayPage'
+import TransactionsPage from './components/TransactionsPage'
+import SettingsPage from './components/SettingsPage'
 import PlaceholderPage from './components/PlaceholderPage'
 import PiEscrowScreen from './components/PiEscrowScreen'
 import PiLoyaltyScreen from './components/PiLoyaltyScreen'
-import PiProfileScreen from './components/PiProfileScreen'
-import TilloraTillScreen from './components/TilloraTillScreen'
 import PrivacyScreen from './components/PrivacyScreen'
 import PiCustomerPaymentScreen from './components/PiCustomerPaymentScreen'
 import {
@@ -103,32 +105,27 @@ export default function App() {
     })
   }
 
-  async function payTill(amount: number) {
-    if (!(user && token)) {
+  async function createTillRequest(amount: number): Promise<string | null> {
+    if (!token) {
       await signIn()
-      return
+      return null
     }
     setBusy(true)
     setStatus('')
     try {
       const created = await createTillSale(token, amount)
-      const completed = await payWithPi(created.payment)
-      const loyalty = completed.loyalty
-      const stampNote = loyalty
-        ? loyalty.rewardAvailable
-          ? ` Stamp ${loyalty.stamps} of ${loyalty.stampsRequired}. Reward available: ${loyalty.rewardText}.`
-          : ` Stamp ${loyalty.stamps} of ${loyalty.stampsRequired}.`
-        : ''
-      setStatus(`Sale paid: ${created.sale.amount} Test Pi.${stampNote}`)
+      setStatus(`Payment request created · π${created.sale.amount}`)
+      return created.sale.id
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Till payment failed')
+      setStatus(err instanceof Error ? err.message : 'Could not create sale')
+      return null
     } finally {
       setBusy(false)
     }
   }
 
   async function payEscrow(amount: number, sellerUsername: string) {
-    if (!(user && token)) {
+    if (!token) {
       await signIn()
       return
     }
@@ -137,9 +134,9 @@ export default function App() {
     try {
       const created = await startEscrowPayment(token, amount, sellerUsername)
       await payWithPi(created.payment)
-      setStatus(`Escrow held: ${created.escrow.amount} Test Pi`)
+      setStatus(`Escrow held · π${created.escrow.amount}`)
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Escrow payment failed')
+      setStatus(err instanceof Error ? err.message : 'Escrow failed')
     } finally {
       setBusy(false)
     }
@@ -169,7 +166,7 @@ export default function App() {
         }}
         onBack={() => {
           setSelectedSaleId(null)
-          navigate('dashboard')
+          navigate('till')
         }}
       />
     )
@@ -184,163 +181,71 @@ export default function App() {
   }
 
   const session = user ? { uid: user.uid, username: user.username } : null
+  const signedIn = Boolean(user && token)
 
   let body: React.ReactNode
-  if (screen === 'dashboard') {
-    body = <DashboardHome session={session} onNavigate={navigate} onSignIn={() => void signIn()} />
-  } else if (screen === 'till') {
-    body =
-      user && token ? (
-        <TilloraTillScreen
+  switch (screen) {
+    case 'dashboard':
+      body = <DashboardHome session={session} onNavigate={navigate} onSignIn={() => void signIn()} />
+      break
+    case 'till':
+      body = (
+        <MerchantTillPage
+          signedIn={signedIn}
           token={token}
           busy={busy}
           status={status}
-          onCreateSale={async (amount) => {
-            try {
-              await payTill(amount)
-              return null
-            } catch {
-              return null
-            }
-          }}
-          onOpenSale={(id) => {
-            setSelectedSaleId(id)
-          }}
-          onBack={() => navigate('dashboard')}
-        />
-      ) : (
-        <PlaceholderPage
-          title="Merchant till"
-          body="Charge customers in Pi from the till. Sign in with Pi to create a sale and complete payment."
-          needsPi
-          signedIn={false}
           onSignIn={() => void signIn()}
+          onCreateSale={createTillRequest}
+          onOpenSale={(id) => setSelectedSaleId(id)}
         />
       )
-  } else if (screen === 'escrow') {
-    body =
-      user && token ? (
+      break
+    case 'escrow':
+      body = signedIn ? (
         <div className="mx-auto max-w-md">
-          <PiEscrowScreen
-            token={token}
-            busy={busy}
-            status={status}
-            onPay={payEscrow}
-            onChanged={() => undefined}
-            onBack={() => navigate('dashboard')}
-          />
+          <PiEscrowScreen token={token} busy={busy} status={status} onPay={payEscrow} onChanged={() => undefined} onBack={() => navigate('dashboard')} />
         </div>
       ) : (
-        <PlaceholderPage
-          title="Escrow"
-          body="Hold Pi between buyer and seller. Sign in with Pi to open, release, refund, or dispute."
-          needsPi
-          signedIn={false}
-          onSignIn={() => void signIn()}
-        />
+        <PlaceholderPage title="Escrow" body="Sign in with Pi to lock, release, or refund. Full Zitere-style escrow page is next." needsPi signedIn={false} onSignIn={() => void signIn()} />
       )
-  } else if (screen === 'loyalty') {
-    body =
-      user && token ? (
+      break
+    case 'loyalty':
+      body = signedIn ? (
         <div className="mx-auto max-w-md">
           <PiLoyaltyScreen token={token} onBack={() => navigate('dashboard')} />
         </div>
       ) : (
-        <PlaceholderPage
-          title="Loyalty"
-          body="Configure stamp rewards for your till. Sign in with Pi to save a program and view progress."
-          needsPi
-          signedIn={false}
-          onSignIn={() => void signIn()}
-        />
+        <PlaceholderPage title="Loyalty" body="Sign in with Pi to configure stamp rewards." needsPi signedIn={false} onSignIn={() => void signIn()} />
       )
-  } else if (screen === 'transactions') {
-    body =
-      user && token ? (
-        <div className="mx-auto max-w-md">
-          <PiProfileScreen token={token} username={user.username} onBack={() => navigate('dashboard')} />
-        </div>
-      ) : (
-        <PlaceholderPage
-          title="Transactions"
-          body="Your till and escrow history appears here after you sign in with Pi."
-          needsPi
-          signedIn={false}
-          onSignIn={() => void signIn()}
-        />
+      break
+    case 'vaults':
+      body = <PlaceholderPage title="Vaults" body="Vault create / lock / withdraw UI is prepared in artifacts. Sign in when you save Pi." needsPi signedIn={signedIn} onSignIn={() => void signIn()} />
+      break
+    case 'batch-pay':
+      body = (
+        <BatchPayPage signedIn={signedIn} busy={busy} onSignIn={() => void signIn()} onSubmit={async () => setStatus('Batch A2U payouts ship next — roster UI is live.')} />
       )
-  } else if (screen === 'vaults') {
-    body = (
-      <PlaceholderPage
-        title="Vaults"
-        body="Lock Pi away from everyday till activity. Full vault create/release is next — same pattern as the Zitere vaults page, denominated in Pi."
-        needsPi
-        signedIn={Boolean(session)}
-        onSignIn={() => void signIn()}
-      />
-    )
-  } else if (screen === 'batch-pay') {
-    body = (
-      <PlaceholderPage
-        title="Batch pay"
-        body="Pay several Pi usernames in one run. UI shell is live; payment batching wires into Pi A2U next."
-        needsPi
-        signedIn={Boolean(session)}
-        onSignIn={() => void signIn()}
-      />
-    )
-  } else if (screen === 'settings') {
-    body = (
-      <div className="mx-auto max-w-lg space-y-4 rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
-        <h1 className="text-2xl font-bold">Settings</h1>
-        {session ? (
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Signed in as <span className="font-semibold">@{session.username}</span>
-          </p>
-        ) : (
-          <p className="text-sm text-slate-600 dark:text-slate-300">Not signed in. Pi Sign-in is optional until you pay or charge.</p>
-        )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex flex-wrap gap-2">
-          {!session ? (
-            <button
-              type="button"
-              disabled={signInBusy}
-              onClick={() => void signIn()}
-              className="rounded-2xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white"
-            >
-              {signInBusy ? 'Signing in…' : 'Sign in with Pi'}
-            </button>
-          ) : (
-            <button type="button" onClick={signOut} className="rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-semibold dark:border-slate-600">
-              Sign out
-            </button>
-          )}
-          <button type="button" onClick={() => navigate('privacy')} className="rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-semibold dark:border-slate-600">
-            Privacy policy
-          </button>
-        </div>
-      </div>
-    )
-  } else if (screen === 'privacy') {
-    body = <PrivacyScreen onBack={() => navigate('settings')} />
-  } else {
-    body = <DashboardHome session={session} onNavigate={navigate} onSignIn={() => void signIn()} />
+      break
+    case 'transactions':
+      body = <TransactionsPage signedIn={signedIn} token={token} username={user?.username} onSignIn={() => void signIn()} />
+      break
+    case 'settings':
+      body = (
+        <SettingsPage signedIn={signedIn} username={user?.username} onSignIn={() => void signIn()} onSignOut={signOut} onPrivacy={() => navigate('privacy')} signInBusy={signInBusy} />
+      )
+      break
+    case 'privacy':
+      body = <PrivacyScreen onBack={() => navigate('settings')} />
+      break
+    default:
+      body = <DashboardHome session={session} onNavigate={navigate} onSignIn={() => void signIn()} />
   }
 
   return (
-    <TilloraLayout
-      screen={screen === 'privacy' ? 'settings' : screen}
-      session={session}
-      onNavigate={navigate}
-      onSignIn={() => void signIn()}
-      onSignOut={signOut}
-      signInBusy={signInBusy}
-    >
-      {error && screen === 'dashboard' && (
-        <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
+    <TilloraLayout screen={screen === 'privacy' ? 'settings' : screen} session={session} onNavigate={navigate} onSignIn={() => void signIn()} onSignOut={signOut} signInBusy={signInBusy}>
+      {error && (
+        <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{error}</p>
       )}
       {body}
     </TilloraLayout>
