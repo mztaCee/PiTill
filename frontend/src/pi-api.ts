@@ -23,6 +23,8 @@ export type EscrowDeal = {
   sellerUsername: string
   amount: number
   status: 'pending_payment' | 'held' | 'released' | 'refunded' | 'cancelled'
+  disputed?: boolean
+  disputeNote?: string | null
 }
 
 export type PaymentRequest = {
@@ -158,4 +160,11 @@ export function releaseEscrow(token: string, id: string) {
 
 export function refundEscrow(token: string, id: string) {
   return api<{ escrow: EscrowDeal }>(`/api/escrows/${id}/refund`, token, { method: 'POST' })
+}
+
+export function disputeEscrow(token: string, id: string, note?: string) {
+  return api<{ escrow: EscrowDeal }>(`/api/escrows/${id}/dispute`, token, {
+    method: 'POST',
+    body: JSON.stringify({ note: note ?? '' }),
+  })
 }
