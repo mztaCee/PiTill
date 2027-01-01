@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { listTillSales, type TillSale } from '../pi-api'
-import { GlowButton, GlowPanel, Chip, SoftCard, PageShell } from './panels'
+import { GlowButton, GlowPanel, SoftCard, PageShell } from './panels'
 import { StoreIcon } from './icons'
 
 const QUICK = [1, 5, 10, 25]
@@ -12,7 +12,6 @@ function parsePi(raw: string) {
   return Math.round(value * 100) / 100
 }
 
-/** Full merchant till — always visible. Creating a charge requires Pi session. */
 export default function MerchantTillPage({
   signedIn,
   token,
@@ -40,7 +39,7 @@ export default function MerchantTillPage({
       const data = await listTillSales(token)
       setSales(data.sales)
     } catch {
-      /* guest or offline */
+      /* guest */
     }
   }, [token])
 
@@ -79,109 +78,74 @@ export default function MerchantTillPage({
         <GlowPanel className="min-h-[28rem]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-indigo-600 shadow-lg">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-lime text-ink shadow-sm">
                 <StoreIcon width={20} height={20} />
               </span>
               <div>
-                <p className="text-base font-bold">Merchant till</p>
-                <p className="text-xs text-slate-400">Charge customers in Pi</p>
+                <p className="font-bold text-fg">Merchant till</p>
+                <p className="text-xs text-muted">Charge customers in Pi</p>
               </div>
             </div>
-            <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-              ● Open
-            </span>
+            <span className="rounded-full bg-lime-soft px-2.5 py-1 text-[11px] font-semibold text-fg">Open</span>
           </div>
-
-          <form onSubmit={(e) => void submit(e)}>
-            <p className="mb-1 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-              Charge customer
-            </p>
-            <p className="mb-4 text-center text-5xl font-bold tabular-nums tracking-tight">
-              <span className="text-2xl font-semibold text-slate-400">π</span> {amount || '0.00'}
-            </p>
-
-            <div className="mb-4 flex flex-wrap justify-center gap-2">
-              {QUICK.map((q) => (
-                <Chip key={q} type="button" onClick={() => setAmount(String(q))}>
-                  π{q}
-                </Chip>
-              ))}
-            </div>
-
-            <div className="mx-auto grid max-w-xs grid-cols-3 gap-2">
-              {KEYS.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => press(key)}
-                  className="rounded-2xl bg-white/5 py-3.5 text-lg font-semibold text-white backdrop-blur hover:bg-white/10"
-                >
-                  {key === 'del' ? '⌫' : key}
-                </button>
-              ))}
-            </div>
-
-            <GlowButton type="submit" busy={busy} disabled={busy || !pi} className="mt-5">
+          <p className="text-center text-[11px] font-semibold tracking-[0.18em] text-muted uppercase">Charge customer</p>
+          <p className="mt-1 text-center text-5xl font-bold tabular-nums text-fg">
+            <span className="text-2xl text-muted">π</span> {amount || '0.00'}
+          </p>
+          <div className="mt-4 flex justify-center gap-2">
+            {QUICK.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => setAmount(String(q))}
+                className="rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-fg ring-1 ring-line"
+              >
+                π{q}
+              </button>
+            ))}
+          </div>
+          <div className="mx-auto mt-4 grid max-w-xs grid-cols-3 gap-2">
+            {KEYS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => press(k)}
+                className="min-h-12 rounded-2xl bg-surface text-lg font-semibold text-fg ring-1 ring-line"
+              >
+                {k === 'del' ? '⌫' : k}
+              </button>
+            ))}
+          </div>
+          <form onSubmit={submit} className="mt-5">
+            <GlowButton type="submit" busy={busy} disabled={!pi || busy}>
               {!signedIn ? 'Sign in with Pi to charge' : pi ? `Charge π${pi.toFixed(2)}` : 'Enter an amount'}
             </GlowButton>
           </form>
-          {status && <p className="mt-3 text-center text-sm text-teal-200">{status}</p>}
+          {status ? <p className="mt-3 text-center text-xs text-muted">{status}</p> : null}
         </GlowPanel>
 
         <div className="space-y-4">
           <SoftCard>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">This session</p>
+            <p className="text-xs font-semibold tracking-wider text-muted uppercase">This session</p>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/80">
-                <p className="text-xs text-slate-500">Sales</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums">{sessionPaid.length}</p>
+              <div className="rounded-2xl bg-raised p-4">
+                <p className="text-xs text-muted">Sales</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-fg">{sessionPaid.length}</p>
               </div>
-              <div className="rounded-2xl bg-teal-50 p-4 dark:bg-teal-950/40">
-                <p className="text-xs text-teal-700 dark:text-teal-300">Taken</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-teal-700 dark:text-teal-300">
-                  π{taken.toFixed(2)}
-                </p>
+              <div className="rounded-2xl bg-lime-soft p-4">
+                <p className="text-xs text-muted">Taken</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-fg">π{taken.toFixed(2)}</p>
               </div>
             </div>
           </SoftCard>
-
           <SoftCard>
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">How the till works</p>
-            <ol className="mt-3 space-y-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              <li>
-                <span className="font-semibold text-teal-600">1.</span> Key in the amount the customer owes, in Pi.
-              </li>
-              <li>
-                <span className="font-semibold text-teal-600">2.</span> Customer pays with Pi (U2A) in the Pi Browser.
-              </li>
-              <li>
-                <span className="font-semibold text-teal-600">3.</span> Sale lands as paid; loyalty stamps when configured.
-              </li>
+            <p className="text-sm font-semibold text-fg">How the till works</p>
+            <ol className="mt-3 space-y-2 text-sm leading-6 text-muted">
+              <li>1. Key in the amount the customer owes, in Pi.</li>
+              <li>2. Customer pays with Pi (U2A) in the Pi Browser.</li>
+              <li>3. Sale lands as paid; loyalty stamps when configured.</li>
             </ol>
           </SoftCard>
-
-          {sales.length > 0 && (
-            <SoftCard>
-              <p className="text-sm font-semibold">Recent sales</p>
-              <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-                {sales.slice(0, 6).map((s) => (
-                  <li key={s.id} className="flex items-center justify-between py-2.5 text-sm">
-                    <span className="font-mono text-xs text-slate-500">{s.id.slice(0, 10)}…</span>
-                    <span className="font-semibold tabular-nums">π{s.amount.toFixed(2)}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        s.status === 'paid'
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                      }`}
-                    >
-                      {s.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </SoftCard>
-          )}
         </div>
       </div>
     </PageShell>
