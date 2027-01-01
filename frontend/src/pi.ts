@@ -27,7 +27,7 @@ function loadSdk(): Promise<PiSdk> {
 export function initPi(): Promise<PiSdk> {
   if (!initPromise) {
     initPromise = loadSdk().then((Pi) => {
-      Pi.init({ version: '2.0', sandbox: true })
+      Pi.init({ version: '2.0', sandbox: false })
       return Pi
     })
   }
