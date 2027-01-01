@@ -7,9 +7,9 @@ import MerchantTillPage from './components/MerchantTillPage'
 import BatchPayPage from './components/BatchPayPage'
 import TransactionsPage from './components/TransactionsPage'
 import SettingsPage from './components/SettingsPage'
-import PlaceholderPage from './components/PlaceholderPage'
-import PiEscrowScreen from './components/PiEscrowScreen'
-import PiLoyaltyScreen from './components/PiLoyaltyScreen'
+import LoyaltyPage from './components/LoyaltyPage'
+import VaultsPage from './components/VaultsPage'
+import EscrowPage from './components/EscrowPage'
 import PrivacyScreen from './components/PrivacyScreen'
 import PiCustomerPaymentScreen from './components/PiCustomerPaymentScreen'
 import {
@@ -182,7 +182,7 @@ export default function App() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#0a0e0a] text-[#8a9a80]">Loading Tillora…</div>
+      <div className="flex min-h-dvh items-center justify-center bg-bg text-muted">Loading Tillora…</div>
     )
   }
 
@@ -220,25 +220,21 @@ export default function App() {
       )
       break
     case 'escrow':
-      body = signedIn ? (
-        <div className="mx-auto max-w-md">
-          <PiEscrowScreen token={token} busy={busy} status={status} onPay={payEscrow} onChanged={() => undefined} onBack={() => navigate('dashboard')} />
-        </div>
-      ) : (
-        <PlaceholderPage title="Escrow" body="Sign in with Pi to lock, release, or refund." needsPi signedIn={false} onSignIn={() => void signIn()} />
+      body = (
+        <EscrowPage
+          signedIn={signedIn}
+          busy={busy}
+          status={status}
+          onSignIn={() => void signIn()}
+          onPay={payEscrow}
+        />
       )
       break
     case 'loyalty':
-      body = signedIn ? (
-        <div className="mx-auto max-w-md">
-          <PiLoyaltyScreen token={token} onBack={() => navigate('dashboard')} />
-        </div>
-      ) : (
-        <PlaceholderPage title="Loyalty" body="Sign in with Pi to configure stamp rewards." needsPi signedIn={false} onSignIn={() => void signIn()} />
-      )
+      body = <LoyaltyPage signedIn={signedIn} token={token} onSignIn={() => void signIn()} />
       break
     case 'vaults':
-      body = <PlaceholderPage title="Vaults" body="Vault UI lands next." needsPi signedIn={signedIn} onSignIn={() => void signIn()} />
+      body = <VaultsPage signedIn={signedIn} onSignIn={() => void signIn()} />
       break
     case 'batch-pay':
       body = (
@@ -277,7 +273,7 @@ export default function App() {
       signInBusy={signInBusy}
     >
       {error && (
-        <p className="mb-4 rounded-xl border border-red-900/50 bg-red-950/40 px-4 py-2 text-sm text-red-300">{error}</p>
+        <p className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-sm text-rose-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">{error}</p>
       )}
       {body}
     </TilloraLayout>
