@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getHistory, listEscrows, listTillSales, type EscrowDeal, type HistorySale } from '../pi-api'
-import { IdAvatar, PageShell, SoftCard } from './panels'
+import { PageShell, SoftCard } from './panels'
 
 type Row = {
   id: string
@@ -14,7 +14,6 @@ type Row = {
 export default function TransactionsPage({
   signedIn,
   token,
-  username,
   onSignIn,
 }: {
   signedIn: boolean
@@ -66,41 +65,45 @@ export default function TransactionsPage({
   }, [token])
 
   return (
-    <PageShell>
+    <PageShell className="max-w-3xl">
       <SoftCard className="!p-0 overflow-hidden">
-        {!signedIn && (
+        {loading ? (
+          <div className="p-6 text-sm text-muted">Loading activity…</div>
+        ) : rows.length === 0 ? (
           <div className="p-6">
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              Sign in with Pi to load till sales, escrow locks, and related moves for{' '}
-              {username ? `@${username}` : 'your account'}.
+            <p className="text-sm font-semibold text-fg">No movement yet</p>
+            <p className="mt-1 text-sm text-muted">
+              This page is open without Pi. Sign in to sync till sales and escrow, or charge the till and it
+              will show up here.
             </p>
-            <button type="button" onClick={onSignIn} className="mt-3 text-sm font-semibold text-teal-600">
-              Sign in with Pi →
-            </button>
+            {!signedIn && (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="mt-4 rounded-full bg-lime px-4 py-2 text-sm font-bold text-ink"
+              >
+                Sign in with Pi
+              </button>
+            )}
           </div>
-        )}
-        {signedIn && loading && <p className="p-6 text-sm text-slate-500">Loading activity…</p>}
-        {signedIn && !loading && rows.length === 0 && (
-          <p className="p-6 text-sm text-slate-500">No transactions yet. Charge a till or lock escrow to see activity here.</p>
-        )}
-        {signedIn && rows.length > 0 && (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 px-5 py-4">
-                <IdAvatar id={r.id} name={r.title} className="h-10 w-10 rounded-xl text-xs" />
+        ) : (
+          <ul className="divide-y divide-line">
+            {rows.map((t) => (
+              <li key={t.id} className="flex items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">{r.title}</p>
-                  <p className="truncate text-xs text-slate-500">
-                    {r.subtitle}
-                    {r.at ? ` · ${new Date(r.at).toLocaleString()}` : ''}
+                  <p className="truncate text-sm font-semibold text-fg">{t.title}</p>
+                  <p className="truncate text-xs text-muted">
+                    {t.subtitle}
+                    {t.at ? ` · ${new Date(t.at).toLocaleString()}` : ''}
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 text-sm font-bold tabular-nums ${
-                    r.tone === 'in' ? 'text-emerald-500' : r.tone === 'out' ? 'text-slate-200' : 'text-slate-400'
+                  className={`text-sm font-bold tabular-nums ${
+                    t.tone === 'in' ? 'text-lime' : 'text-fg'
                   }`}
                 >
-                  {r.tone === 'in' ? '+' : r.tone === 'out' ? '−' : ''}π{r.amount.toFixed(2)}
+                  {t.tone === 'in' ? '+' : t.tone === 'out' ? '−' : ''}
+                  π{t.amount.toFixed(2)}
                 </span>
               </li>
             ))}
