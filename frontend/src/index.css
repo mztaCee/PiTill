@@ -2,16 +2,45 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+@theme inline {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-tillora-bg: #0a0e0a;
-  --color-tillora-surface: #111811;
-  --color-tillora-panel: #161e16;
-  --color-tillora-lime: #b8ff1a;
-  --color-tillora-lime-dim: #9ad914;
-  --color-tillora-lime-deep: #6b9a0a;
-  --color-tillora-muted: #8a9a80;
-  --color-tillora-border: #243024;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-lime: var(--lime);
+  --color-lime-soft: var(--lime-soft);
+  --color-ink: var(--ink);
+}
+
+/* Light: white + green blend */
+:root {
+  --bg: #f3f7ee;
+  --surface: #ffffff;
+  --raised: #e8f4d6;
+  --fg: #14210c;
+  --muted: #4f6742;
+  --line: #c9ddb6;
+  --lime: #7ac214;
+  --lime-soft: #e5f6c8;
+  --ink: #14210c;
+  color-scheme: light;
+}
+
+/* Dark: olive + lime */
+:root.dark {
+  --bg: #0a0e0a;
+  --surface: #111811;
+  --raised: #161e16;
+  --fg: #f4f7f0;
+  --muted: #8a9a80;
+  --line: #243024;
+  --lime: #b8ff1a;
+  --lime-soft: #1c2a12;
+  --ink: #0a0e0a;
+  color-scheme: dark;
 }
 
 @utility no-scrollbar {
@@ -36,19 +65,20 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light dark;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--color-tillora-bg);
-  color: #f4f7f0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 .tillora-hero-bg {
   background:
-    radial-gradient(ellipse 80% 50% at 20% 40%, rgba(184, 255, 26, 0.12), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 80% 20%, rgba(184, 255, 26, 0.06), transparent 50%),
-    #0a0e0a;
+    radial-gradient(ellipse 80% 50% at 20% 40%, color-mix(in oklab, var(--lime) 18%, transparent), transparent 55%),
+    var(--bg);
 }
