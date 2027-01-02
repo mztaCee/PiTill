@@ -3,7 +3,6 @@ export const TILLORA_ROUTES = [
   'dashboard',
   'transactions',
   'till',
-  'loyalty',
   'vaults',
   'escrow',
   'batch-pay',
