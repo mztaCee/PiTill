@@ -41,6 +41,44 @@ export type EscrowDeal = {
   createdAt: string;
 };
 
+export type Vault = {
+  id: string;
+  ownerUid: string;
+  ownerUsername: string;
+  name: string;
+  amount: number;
+  lockDays: number;
+  unlockAt: string | null;
+  status: 'pending_payment' | 'funded' | 'withdrawn' | 'cancelled';
+  paymentId: string | null;
+  txid: string | null;
+  payoutPaymentId: string | null;
+  payoutTxid: string | null;
+  createdAt: string;
+};
+
+export type BatchRecipient = {
+  username: string;
+  uid: string;
+  amount: number;
+  status: 'pending' | 'paid' | 'failed';
+  payoutPaymentId: string | null;
+  payoutTxid: string | null;
+  error: string | null;
+};
+
+export type BatchPay = {
+  id: string;
+  payerUid: string;
+  payerUsername: string;
+  recipients: BatchRecipient[];
+  total: number;
+  status: 'pending_payment' | 'paying_out' | 'completed' | 'partial' | 'cancelled';
+  paymentId: string | null;
+  txid: string | null;
+  createdAt: string;
+};
+
 export type TilloraUser = {
   uid: string;
   username: string;
@@ -73,29 +111,38 @@ export type LoyaltyProgress = {
   rewardAvailable: boolean;
 };
 
-type Store = {
+export type TilloraStore = {
   users: Record<string, TilloraUser>;
   sales: Record<string, TillSale>;
   escrows: Record<string, EscrowDeal>;
+  vaults: Record<string, Vault>;
+  batches: Record<string, BatchPay>;
   loyaltyPrograms: Record<string, LoyaltyProgram>;
   loyaltyCards: Record<string, LoyaltyCard>;
 };
 
-function emptyStore(): Store {
-  return { users: {}, sales: {}, escrows: {}, loyaltyPrograms: {}, loyaltyCards: {} };
+function emptyStore(): TilloraStore {
+  return {
+    users: {},
+    sales: {},
+    escrows: {},
+    vaults: {},
+    batches: {},
+    loyaltyPrograms: {},
+    loyaltyCards: {},
+  };
 }
 
-function cardKey(merchantUid: string, customerUid: string) {
-  return `${merchantUid}:${customerUid}`;
-}
-
-export function readStore(): Store {
+export function readStore(): TilloraStore {
   try {
-    const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) as Partial<Store>;
+    if (!fs.existsSync(STORE_FILE)) return emptyStore();
+    const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) as Partial<TilloraStore>;
     return {
       users: parsed.users ?? {},
       sales: parsed.sales ?? {},
       escrows: parsed.escrows ?? {},
+      vaults: parsed.vaults ?? {},
+      batches: parsed.batches ?? {},
       loyaltyPrograms: parsed.loyaltyPrograms ?? {},
       loyaltyCards: parsed.loyaltyCards ?? {},
     };
@@ -104,54 +151,52 @@ export function readStore(): Store {
   }
 }
 
-export function writeStore(store: Store) {
+export function writeStore(store: TilloraStore) {
+  fs.mkdirSync(path.dirname(STORE_FILE), { recursive: true });
   fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2));
 }
 
 export function rememberUser(user: TilloraUser) {
   const store = readStore();
-  store.users[user.uid] = user;
+  store.users[user.uid] = { uid: user.uid, username: user.username };
   writeStore(store);
 }
 
-export function findUserByUsername(username: string): TilloraUser | undefined {
-  const needle = username.trim().replace(/^@/, '').toLowerCase();
-  return Object.values(readStore().users).find((user) => user.username.toLowerCase() === needle);
+export function findUserByUsername(raw: string): TilloraUser | undefined {
+  const username = raw.replace(/^@/, '').trim().toLowerCase();
+  if (!username) return undefined;
+  return Object.values(readStore().users).find((u) => u.username.toLowerCase() === username);
 }
 
-export function parseLoyaltyProgram(stampsRequired: unknown, rewardText: unknown) {
-  const stamps = Number(stampsRequired);
-  const reward = typeof rewardText === 'string' ? rewardText.trim() : '';
-  if (!Number.isInteger(stamps) || stamps < MIN_STAMPS_REQUIRED || stamps > MAX_STAMPS_REQUIRED) {
+export function parseLoyaltyProgram(body: unknown): { stampsRequired: number; rewardText: string } | null {
+  const stampsRequired = Math.round(Number((body as { stampsRequired?: unknown })?.stampsRequired));
+  const rewardText = String((body as { rewardText?: unknown })?.rewardText ?? '').trim();
+  if (
+    !Number.isFinite(stampsRequired) ||
+    stampsRequired < MIN_STAMPS_REQUIRED ||
+    stampsRequired > MAX_STAMPS_REQUIRED ||
+    !rewardText ||
+    rewardText.length > MAX_REWARD_TEXT
+  ) {
     return null;
   }
-  if (!reward || reward.length > MAX_REWARD_TEXT) return null;
-  return { stampsRequired: stamps, rewardText: reward };
+  return { stampsRequired, rewardText };
 }
 
-export function saveLoyaltyProgram(merchant: TilloraUser, stampsRequired: number, rewardText: string) {
-  const store = readStore();
-  const program: LoyaltyProgram = {
-    merchantUid: merchant.uid,
-    merchantUsername: merchant.username,
+export function saveLoyaltyProgram(store: TilloraStore, user: TilloraUser, stampsRequired: number, rewardText: string) {
+  store.loyaltyPrograms[user.uid] = {
+    merchantUid: user.uid,
+    merchantUsername: user.username,
     stampsRequired,
     rewardText,
     updatedAt: new Date().toISOString(),
   };
-  store.loyaltyPrograms[merchant.uid] = program;
-  for (const card of Object.values(store.loyaltyCards)) {
-    if (card.merchantUid !== merchant.uid) continue;
-    card.rewardAvailable = card.stamps >= stampsRequired;
-    card.updatedAt = program.updatedAt;
-  }
-  writeStore(store);
-  return program;
 }
 
-export function progressFor(store: Store, merchantUid: string, customerUid: string): LoyaltyProgress | null {
+export function progressFor(store: TilloraStore, merchantUid: string, customerUid: string): LoyaltyProgress | null {
   const program = store.loyaltyPrograms[merchantUid];
   if (!program) return null;
-  const card = store.loyaltyCards[cardKey(merchantUid, customerUid)];
+  const card = store.loyaltyCards[`${merchantUid}:${customerUid}`];
   const stamps = card?.stamps ?? 0;
   return {
     merchantUid,
@@ -160,33 +205,31 @@ export function progressFor(store: Store, merchantUid: string, customerUid: stri
     stampsRequired: program.stampsRequired,
     rewardText: program.rewardText,
     remaining: Math.max(0, program.stampsRequired - stamps),
-    rewardAvailable: stamps >= program.stampsRequired,
+    rewardAvailable: Boolean(card?.rewardAvailable),
   };
 }
 
-export function listCustomerProgress(customerUid: string): LoyaltyProgress[] {
-  const store = readStore();
-  return Object.values(store.loyaltyCards)
-    .filter((card) => card.customerUid === customerUid)
-    .map((card) => progressFor(store, card.merchantUid, customerUid))
-    .filter((progress): progress is LoyaltyProgress => progress !== null)
-    .sort((a, b) => a.merchantUsername.localeCompare(b.merchantUsername));
-}
-
-/** One successful till payment adds one stamp. Call only when the sale is first marked paid. */
-export function awardTillStamp(store: Store, merchantUid: string, customer: TilloraUser): LoyaltyProgress | null {
+export function awardTillStamp(store: TilloraStore, merchantUid: string, customer: TilloraUser): LoyaltyProgress | null {
   const program = store.loyaltyPrograms[merchantUid];
   if (!program) return null;
-  const key = cardKey(merchantUid, customer.uid);
-  const current = store.loyaltyCards[key];
-  const stamps = (current?.stamps ?? 0) + 1;
+  const key = `${merchantUid}:${customer.uid}`;
+  const prev = store.loyaltyCards[key];
+  const stamps = (prev?.stamps ?? 0) + 1;
+  const rewardAvailable = stamps >= program.stampsRequired;
   store.loyaltyCards[key] = {
     merchantUid,
     customerUid: customer.uid,
     customerUsername: customer.username,
-    stamps,
-    rewardAvailable: stamps >= program.stampsRequired,
+    stamps: rewardAvailable ? 0 : stamps,
+    rewardAvailable,
     updatedAt: new Date().toISOString(),
   };
   return progressFor(store, merchantUid, customer.uid);
+}
+
+export function listCustomerProgress(store: TilloraStore, customerUid: string) {
+  return Object.values(store.loyaltyCards)
+    .filter((c) => c.customerUid === customerUid)
+    .map((c) => progressFor(store, c.merchantUid, customerUid))
+    .filter(Boolean);
 }
